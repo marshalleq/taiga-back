@@ -240,19 +240,19 @@ STATICFILES_DIRS = (
     # Don't forget to use absolute paths, not relative paths.
 )
 
-# Default storage
-# DEFAULT_FILE_STORAGE is ignored from Django 5.1 onwards; STORAGES is what Django reads.
-# The name is kept so THUMBNAIL_DEFAULT_STORAGE (an easy_thumbnails setting, not Django's)
-# can still reference it.
-DEFAULT_FILE_STORAGE = "taiga.base.storage.FileSystemStorage"
+# Default storage. STORAGES is what Django reads (DEFAULT_FILE_STORAGE is ignored from
+# Django 5.1 onwards); an override that changes STORAGES["default"]["BACKEND"] alone is
+# all that's needed, rather than having to remember to also set a second setting in sync.
 STORAGES = {
     "default": {
-        "BACKEND": DEFAULT_FILE_STORAGE,
+        "BACKEND": "taiga.base.storage.FileSystemStorage",
     },
     "staticfiles": {
         "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
     },
 }
+# THUMBNAIL_DEFAULT_STORAGE is easy_thumbnails' own setting, not Django's; keep it in sync.
+THUMBNAIL_DEFAULT_STORAGE = STORAGES["default"]["BACKEND"]
 
 FILE_UPLOAD_PERMISSIONS = 0o644
 
