@@ -241,7 +241,18 @@ STATICFILES_DIRS = (
 )
 
 # Default storage
+# DEFAULT_FILE_STORAGE is ignored from Django 5.1 onwards; STORAGES is what Django reads.
+# The name is kept so THUMBNAIL_DEFAULT_STORAGE (an easy_thumbnails setting, not Django's)
+# can still reference it.
 DEFAULT_FILE_STORAGE = "taiga.base.storage.FileSystemStorage"
+STORAGES = {
+    "default": {
+        "BACKEND": DEFAULT_FILE_STORAGE,
+    },
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    },
+}
 
 FILE_UPLOAD_PERMISSIONS = 0o644
 
