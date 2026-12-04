@@ -8,6 +8,7 @@
 from django.core.management.base import BaseCommand
 from django.db.models import Q
 
+from taiga.importers.management.commands._secret_output import write_secret
 from taiga.importers.trello.importer import TrelloImporter
 from taiga.users.models import User
 
@@ -36,11 +37,15 @@ class Command(BaseCommand):
             token = options.get('token')
         else:
             (oauth_token, oauth_token_secret, url) = TrelloImporter.get_auth_url()
-            print("Go to here and come with your token: {}".format(url))
+            url_path = write_secret(url)
+            print("Authorization URL written to {} (0600) -- open the URL it contains and come back with "
+                  "your code. Delete the file afterwards.".format(url_path))
             oauth_verifier = input("Code: ")
             access_data = TrelloImporter.get_access_token(oauth_token, oauth_token_secret, oauth_verifier)
             token = access_data['oauth_token']
-            print("Access token: {}".format(token))
+            token_path = write_secret(token)
+            print("Access token written to {} (0600) -- pass its contents to --token next time, "
+                  "then delete the file.".format(token_path))
         importer = TrelloImporter(admin, token)
 
         if options.get('project_id', None):
