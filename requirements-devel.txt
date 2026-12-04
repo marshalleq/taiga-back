@@ -42,7 +42,7 @@ pygments==2.21.0
     # via
     #   -c requirements.txt
     #   pytest
-pytest==9.0.1
+pytest==9.0.3
     # via
     #   -r requirements-devel.in
     #   pytest-django
