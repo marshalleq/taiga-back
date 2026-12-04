@@ -9,24 +9,23 @@ from django.conf import settings
 
 import hashlib
 import functools
-import bleach
+from bleach.css_sanitizer import CSSSanitizer
+from bleach.sanitizer import Cleaner
 
-# BEGIN PATCH
 import html5lib
 from html5lib.serializer import HTMLSerializer
 
 
-def _serialize(domtree):
-    walker = html5lib.treewalkers.getTreeWalker('etree')
-    stream = walker(domtree)
-    serializer = HTMLSerializer(quote_attr_values=True,
+def _reorder_attributes(html):
+    """bleach >=5 dropped the `_serialize` hook this used to patch, so the
+    deterministic alphabetical attribute order this app's tests and history
+    diffs rely on is now applied as a post-processing pass instead."""
+    dom = html5lib.parseFragment(html, treebuilder="etree")
+    walker = html5lib.treewalkers.getTreeWalker("etree")
+    serializer = HTMLSerializer(quote_attr_values="always",
                                 omit_optional_tags=False,
                                 alphabetical_attributes=True)
-
-    return serializer.render(stream)
-
-bleach._serialize = _serialize
-# END PATCH
+    return serializer.render(walker(dom))
 
 from django.core.cache import cache
 from django.utils.encoding import force_bytes
@@ -44,20 +43,36 @@ from .extensions.references import TaigaReferencesExtension
 from .extensions.target_link import TargetBlankLinkExtension
 from .extensions.refresh_attachment import RefreshAttachmentExtension
 
-# Bleach configuration
-bleach.ALLOWED_TAGS += ["p", "table", "thead", "tbody", "th", "tr", "td", "h1",
-                        "h2", "h3", "h4", "h5", "h6", "div", "pre", "span",
-                        "hr", "dl", "dt", "dd", "sup", "img", "del", "br",
-                        "ins", "input", "label"]
+# Bleach configuration.
+# bleach >=5 removed the module-level ALLOWED_TAGS/ALLOWED_ATTRIBUTES/ALLOWED_STYLES
+# this used to mutate, so the full merged allowlist (bleach 4.x's own defaults plus
+# taiga's additions) is spelled out explicitly here and passed to a Cleaner instance,
+# instead of relying on whatever defaults a given bleach version ships with.
+ALLOWED_TAGS = ["a", "abbr", "acronym", "b", "blockquote", "code", "em", "i", "li", "ol",
+                "strong", "ul",
+                "p", "table", "thead", "tbody", "th", "tr", "td", "h1",
+                "h2", "h3", "h4", "h5", "h6", "div", "pre", "span",
+                "hr", "dl", "dt", "dd", "sup", "img", "del", "br",
+                "ins", "input", "label"]
 
-bleach.ALLOWED_STYLES.append("background")
-
-bleach.ALLOWED_ATTRIBUTES["a"] = ["href", "title", "alt", "target"]
-bleach.ALLOWED_ATTRIBUTES["img"] = ["alt", "src"]
-bleach.ALLOWED_ATTRIBUTES["input"] = ["type", "checked"]
-bleach.ALLOWED_ATTRIBUTES["*"] = ["class", "style", "id"]
+ALLOWED_ATTRIBUTES = {
+    "abbr": ["title"],
+    "acronym": ["title"],
+    "a": ["href", "title", "alt", "target"],
+    "img": ["alt", "src"],
+    "input": ["type", "checked"],
+    "*": ["class", "style", "id"],
+}
 
 ALLOWED_PROTOCOLS = ["http", "https", "ftp", "mailto"]
+
+# styles="background" previously allowed the sole CSS property "background" inside
+# any allowed style="..." attribute; bleach >=5 requires an explicit CSSSanitizer
+# (backed by tinycss2) to allow any style content through at all.
+_CLEANER = Cleaner(tags=ALLOWED_TAGS,
+                   attributes=ALLOWED_ATTRIBUTES,
+                   protocols=ALLOWED_PROTOCOLS,
+                   css_sanitizer=CSSSanitizer(allowed_css_properties=["background"]))
 
 
 def _make_extensions_list(project=None):
@@ -128,12 +143,12 @@ def _get_markdown(project):
 @cache_by_sha
 def render(project, text):
     md = _get_markdown(project)
-    return bleach.clean(md.convert(text), protocols=ALLOWED_PROTOCOLS)
+    return _reorder_attributes(_CLEANER.clean(md.convert(text)))
 
 
 def render_and_extract(project, text):
     md = _get_markdown(project)
-    result = bleach.clean(md.convert(text), protocols=ALLOWED_PROTOCOLS)
+    result = _reorder_attributes(_CLEANER.clean(md.convert(text)))
     return (result, md.extracted_data)
 
 

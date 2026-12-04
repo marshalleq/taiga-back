@@ -7,6 +7,9 @@
 
 from unittest.mock import patch, MagicMock
 
+import pytest
+
+from taiga.base.exceptions import ValidationError
 from taiga.mdrender.extensions import emojify
 from taiga.mdrender.extensions import refresh_attachment
 from taiga.mdrender.service import render, cache_by_sha, get_diff_of_htmls, render_and_extract
@@ -88,7 +91,7 @@ def test_proccessor_valid_us_reference():
         instance.content_type.model = "userstory"
         instance.content_object.subject = "test"
         result = render(dummy_project, "**#1**")
-        expected_result = '<p><strong><a class="reference user-story" href="http://localhost:9001/project/test/us/1" title="#1 test">&num;1</a></strong></p>'
+        expected_result = '<p><strong><a class="reference user-story" href="http://localhost:9001/project/test/us/1" title="#1 test">#1</a></strong></p>'
         assert result == expected_result
 
 
@@ -98,7 +101,7 @@ def test_proccessor_valid_issue_reference():
         instance.content_type.model = "issue"
         instance.content_object.subject = "test"
         result = render(dummy_project, "**#2**")
-        expected_result = '<p><strong><a class="reference issue" href="http://localhost:9001/project/test/issue/2" title="#2 test">&num;2</a></strong></p>'
+        expected_result = '<p><strong><a class="reference issue" href="http://localhost:9001/project/test/issue/2" title="#2 test">#2</a></strong></p>'
         assert result == expected_result
 
 
@@ -108,7 +111,7 @@ def test_proccessor_valid_task_reference():
         instance.content_type.model = "task"
         instance.content_object.subject = "test"
         result = render(dummy_project, "**#3**")
-        expected_result = '<p><strong><a class="reference task" href="http://localhost:9001/project/test/task/3" title="#3 test">&num;3</a></strong></p>'
+        expected_result = '<p><strong><a class="reference task" href="http://localhost:9001/project/test/task/3" title="#3 test">#3</a></strong></p>'
         assert result == expected_result
 
 
@@ -339,3 +342,78 @@ def test_render_attachment_file(settings):
 
 def test_render_markdown_to_html():
     assert render(dummy_project, "- [x] test") == "<ul class=\"task-list\">\n<li class=\"task-list-item\"><label class=\"task-list-control\"><input checked type=\"checkbox\"><span class=\"task-list-indicator\"></span></label> test</li>\n</ul>"
+
+
+# Regression tests for the sanitizer (bleach) configuration in taiga.mdrender.service.
+# These lock down the security contract so a future bleach upgrade can be checked
+# against them, independent of how the allowed tag/attribute lists are built.
+
+def test_render_strips_script_tag():
+    result = render(dummy_project, "<script>alert(1)</script>")
+    assert "<script" not in result
+    assert "alert(1)" not in result or "&lt;script&gt;" in result
+
+
+def test_render_strips_img_onerror():
+    result = render(dummy_project, '<img src="x" onerror="alert(1)">')
+    assert "onerror" not in result
+
+
+def test_render_strips_javascript_href():
+    result = render(dummy_project, '[click me](javascript:alert(1))')
+    assert "javascript:" not in result
+
+
+def test_render_strips_disallowed_style_property():
+    result = render(dummy_project, '<p style="background:red;color:red;">test</p>')
+    assert "background" in result
+    assert "color" not in result
+
+
+def test_render_strips_formaction():
+    result = render(dummy_project, '<button formaction="javascript:alert(1)">x</button>')
+    assert "<button" not in result
+
+
+def test_render_strips_svg_onload():
+    result = render(dummy_project, '<svg onload="alert(1)"></svg>')
+    assert "<svg" not in result
+
+
+def test_render_allows_plain_link():
+    result = render(dummy_project, "[Taiga](https://taiga.io)")
+    assert result == '<p><a href="https://taiga.io" target="_blank">Taiga</a></p>'
+
+
+# Regression tests for the two other bleach.clean(value) call sites that rely on
+# whatever allowed tags/attributes are in effect when they run (taiga.auth.serializers
+# and taiga.users.validators both use bleach's defaults directly, with no explicit
+# tags/attributes of their own). These lock in that dangerous full_name values are
+# always rejected, independent of what those defaults happen to be.
+
+def test_auth_register_full_name_rejects_script_tag():
+    from taiga.auth.serializers import BaseRegisterSerializer
+    serializer = BaseRegisterSerializer()
+    with pytest.raises(ValidationError):
+        serializer.validate_full_name({"full_name": "<script>alert(1)</script>"}, "full_name")
+
+
+def test_auth_register_full_name_accepts_plain_text():
+    from taiga.auth.serializers import BaseRegisterSerializer
+    serializer = BaseRegisterSerializer()
+    attrs = {"full_name": "Hermione Granger"}
+    assert serializer.validate_full_name(attrs, "full_name") == attrs
+
+
+def test_users_validator_full_name_rejects_script_tag():
+    from taiga.users.validators import UserValidator
+    validator = UserValidator()
+    with pytest.raises(ValidationError):
+        validator.validate_full_name({"full_name": "<script>alert(1)</script>"}, "full_name")
+
+
+def test_users_validator_full_name_accepts_plain_text():
+    from taiga.users.validators import UserValidator
+    validator = UserValidator()
+    attrs = {"full_name": "Hermione Granger"}
+    assert validator.validate_full_name(attrs, "full_name") == attrs

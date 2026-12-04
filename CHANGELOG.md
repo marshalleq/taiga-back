@@ -4,6 +4,7 @@
 
 - fix: update the dependencies with known vulnerabilities (Pillow 13, psd-tools 1.25, PyJWT, cryptography, lxml, sqlparse, requests, urllib3...); the requirements are compiled and tested with Python 3.11, the version of the Docker image
 - fix(docker): upgrade the system packages and leave pip, setuptools and wheel out of the image
+- fix: bump bleach 4.1.0 to 6.4.0, fixing two known CVEs; mdrender/service.py's sanitizer now builds an explicit Cleaner instead of relying on module-level ALLOWED_TAGS/ALLOWED_ATTRIBUTES/ALLOWED_STYLES, which bleach 5.0 removed
 
 ## 6.10.2 (2026-07-02)
 - fix: enforce permission check on create_default due date endpoints
