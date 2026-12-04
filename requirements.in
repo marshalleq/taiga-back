@@ -12,7 +12,7 @@ django-sr>=0.0.4
 djmail>=2.0.0
 
 # Other third party
-bleach<6 # v6.0.0 removed module-level ALLOWED_TAGS/ALLOWED_ATTRIBUTES used in mdrender/service.py
+bleach[css]>=6 # mdrender/service.py now builds an explicit Cleaner instead of relying on the removed module-level ALLOWED_TAGS/ALLOWED_ATTRIBUTES/ALLOWED_STYLES
 diff-match-patch
 django-ipware>7
 django-jinja

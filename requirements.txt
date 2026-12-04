@@ -18,7 +18,7 @@ backoff==1.6.0
     # via rudder-sdk-python
 billiard==4.2.3
     # via celery
-bleach==4.1.0
+bleach[css]==6.4.0
     # via -r requirements.in
 cachetools==6.2.2
     # via premailer
@@ -125,7 +125,6 @@ oauthlib[signedtoken]==4.0.1
     #   requests-oauthlib
 packaging==25.0
     # via
-    #   bleach
     #   gunicorn
     #   kombu
 pillow==13.0.0
@@ -191,7 +190,6 @@ serpy==0.3.1
     # via -r requirements.in
 six==1.17.0
     # via
-    #   bleach
     #   django-pglocks
     #   html5lib
     #   python-dateutil
@@ -202,6 +200,7 @@ sqlparse==0.6.0
     # via django
 tinycss2==1.5.0
     # via
+    #   bleach
     #   cairosvg
     #   cssselect2
 tzdata==2025.2
