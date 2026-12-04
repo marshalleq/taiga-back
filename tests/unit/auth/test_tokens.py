@@ -34,7 +34,7 @@ import pytest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from jose import jwt
+import jwt
 
 from taiga.base import exceptions as exc
 from taiga.auth.exceptions import TokenError
@@ -164,6 +164,9 @@ def test_init_bad_sig_token_given_no_verify():
 
     t = MyToken(invalid_token, verify=False)
 
+    # jwt.encode() serializes 'exp' to a Unix timestamp without mutating the
+    # dict it was given, unlike jose's encode(); compare against that form.
+    payload['exp'] = datetime_to_epoch(payload['exp'])
     assert t.payload == payload
 
 
