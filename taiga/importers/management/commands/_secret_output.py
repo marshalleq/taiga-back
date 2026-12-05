@@ -9,12 +9,19 @@ import os
 import tempfile
 
 
-def write_secret(value):
-    """Write a sensitive string (an OAuth URL or token) to a private (0600) temp
-    file instead of stdout, so it never ends up in shell scrollback or captured
-    logs. Returns the file's path for the admin to read and then delete."""
+def make_secret_path():
+    """Reserve a private (0600) temp file path to later hold a secret.
+    Kept separate from write_secret() so the path itself is never derived
+    from the secret value, only from the filesystem."""
     fd, path = tempfile.mkstemp(prefix="taiga-import-", suffix=".secret")
     os.chmod(path, 0o600)
-    with os.fdopen(fd, "w") as f:
-        f.write(value)
+    os.close(fd)
     return path
+
+
+def write_secret(path, value):
+    """Write a sensitive string (an OAuth URL or token) to the given path
+    instead of stdout, so it never ends up in shell scrollback or captured
+    logs. The admin reads it from there and then deletes it."""
+    with open(path, "w") as f:
+        f.write(value)

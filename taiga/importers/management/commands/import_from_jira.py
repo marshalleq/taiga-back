@@ -11,7 +11,7 @@ from django.conf import settings
 
 from taiga.importers.jira.agile import JiraAgileImporter
 from taiga.importers.jira.normal import JiraNormalImporter
-from taiga.importers.management.commands._secret_output import write_secret
+from taiga.importers.management.commands._secret_output import make_secret_path, write_secret
 from taiga.users.models import User
 
 import json
@@ -55,7 +55,8 @@ class Command(BaseCommand):
                 settings.IMPORTERS.get('jira', {}).get('cert', None),
                 True
             )
-            url_path = write_secret(url)
+            url_path = make_secret_path()
+            write_secret(url_path, url)
             print("Authorization URL written to {} (0600) -- open the URL it contains, allow the user, "
                   "then press enter. Delete the file afterwards.".format(url_path))
             input("")
@@ -67,7 +68,8 @@ class Command(BaseCommand):
                 rtoken_secret,
                 True
             )
-            token_path = write_secret(json.dumps(token))
+            token_path = make_secret_path()
+            write_secret(token_path, json.dumps(token))
             print("Auth token written to {} (0600) -- pass its contents to --token next time, "
                   "then delete the file.".format(token_path))
 
