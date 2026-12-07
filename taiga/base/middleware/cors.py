@@ -15,7 +15,14 @@ CORS_ALLOWED_HEADERS = ["content-type", "x-requested-with",
                         "authorization", "accept-encoding",
                         "x-disable-pagination", "x-lazy-pagination",
                         "x-host", "x-session-id", "set-orders"]
-CORS_ALLOWED_CREDENTIALS = True
+# Spec-invalid alongside a wildcard Access-Control-Allow-Origin (a response
+# can't pair "*" with Allow-Credentials: true - the browser must reject it),
+# and nothing here needs cookie-based cross-origin auth: every client sends
+# its token in the Authorization header instead. Safari enforces the spec
+# strictly enough that this combination left cross-origin fetches (the
+# standalone taiga-front-rust client, not proxied same-origin like the
+# bundled front-end) hanging instead of failing cleanly.
+CORS_ALLOWED_CREDENTIALS = False
 CORS_EXPOSE_HEADERS = ["x-pagination-count", "x-paginated", "x-paginated-by",
                        "x-pagination-current", "x-pagination-next", "x-pagination-prev",
                        "x-site-host", "x-site-register"]
